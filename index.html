@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edit Video Tự Động 9:16 — Chibi Shop Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#111827;color:#f9fafb}
+header{padding:20px;background:linear-gradient(135deg,#ec4899,#f59e0b);color:#fff}h1{margin:0;font-size:28px}header p{margin:6px 0 0;opacity:.95}
+.wrap{display:grid;grid-template-columns:380px 1fr;gap:18px;padding:18px;max-width:1200px;margin:auto}
+.card{background:#1f2937;border:1px solid #374151;border-radius:16px;padding:16px}label{display:block;font-size:13px;color:#d1d5db;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #4b5563;background:#111827;color:#fff}
+input[type=range]{padding:0}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:12px;padding:12px 14px;font-weight:700;cursor:pointer;background:#ec4899;color:#fff;margin:8px 6px 0 0}
+button.alt{background:#374151}button.go{background:#16a34a}button:disabled{opacity:.5;cursor:not-allowed}
+canvas{width:min(360px,100%);aspect-ratio:9/16;background:#000;border-radius:18px;display:block;margin:auto;box-shadow:0 20px 50px #0008}
+.small{font-size:13px;color:#9ca3af;line-height:1.5}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}
+.shot{background:#111827;border:1px solid #374151;border-radius:12px;padding:8px;font-size:12px}.shot img{width:100%;border-radius:8px;aspect-ratio:9/16;object-fit:cover}
+progress{width:100%;height:18px}a{color:#f9a8d4}@media(max-width:820px){.wrap{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>🎬 Edit Video Tự Động 9:16</h1><p>Upload video/ảnh sản phẩm → cắt đoạn → resize dọc → chèn giá & CTA → xuất WebM. Chạy ngay trên trình duyệt, không tải file lên máy chủ.</p></header>
+<div class="wrap">
+<section class="card">
+<label>1. Video hoặc ảnh sản phẩm</label><input id="file" type="file" accept="video/*,image/*">
+<div class="row"><div><label>Cắt từ (giây)</label><input id="start" type="number" min="0" step="0.1" value="0"></div>
+<div><label>Cắt đến (giây)</label><input id="end" type="number" min="0" step="0.1" value="8"></div></div>
+<label>Độ dài nếu dùng ảnh (giây)</label><input id="imgDur" type="number" min="2" max="30" value="8">
+<div class="row"><div><label>Tốc độ</label><select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></div>
+<div><label>Kiểu khung 9:16</label><select id="fit"><option value="cover">Phủ đầy (crop)</option><option value="blur">Nền mờ + nguyên hình</option><option value="contain">Nguyên hình + nền màu</option></select></div></div>
+<label>Dịch ngang / dọc (%)</label><div class="row"><input id="offX" type="range" min="-50" max="50" value="0"><input id="offY" type="range" min="-50" max="50" value="0"></div>
+<label>Zoom (%)</label><input id="zoom" type="range" min="80" max="200" value="100">
+<label>Hook mở đầu</label><input id="hook" value="ĐỪNG LƯỚT! Xem giá này đã 😶">
+<label>Tên sản phẩm</label><input id="name" value="Sản phẩm hot hôm nay">
+<div class="row"><div><label>Giá cũ</label><input id="oldPrice" value="499.000đ"></div><div><label>Giá mới</label><input id="price" value="249.000đ"></div></div>
+<div class="row"><div><label>Badge</label><input id="badge" value="-50% HÔM NAY"></div><div><label>CTA</label><input id="cta" value="Inbox shop để chốt đơn 👇"></div></div>
+<label>Màu chủ đạo</label><select id="theme"><option value="#ec4899">Hồng chibi</option><option value="#f59e0b">Vàng sale</option><option value="#16a34a">Xanh chốt đơn</option><option value="#2563eb">Xanh tin cậy</option><option value="#111827">Đen luxury</option></select>
+<div><button id="play">▶ Xem trước</button><button class="alt" id="snap">📸 Thêm storyboard</button></div>
+<div><button class="go" id="exportBtn">⬇ Xuất video WebM</button><button class="alt" id="scriptBtn">Tải storyboard .txt</button></div>
+<progress id="prog" value="0" max="100" hidden></progress><p class="small" id="status">Chưa chọn file. Có thể xem trước chữ với nền mẫu.</p>
+<p class="small">Xuất WebM bằng MediaRecorder (Chrome/Edge tốt nhất). WebM đăng TikTok/YouTube được; cần MP4 thì convert bằng CapCut/CloudConvert. Âm thanh gốc được giữ nếu trình duyệt cho phép.</p>
+</section>
+<section class="card">
+<canvas id="cv" width="720" height="1280"></canvas>
+<h3>Storyboard</h3><div class="shots" id="shots"></div>
+<p class="small">Gợi ý: Hook 0–0,5s → Demo sản phẩm → Giá sốc → CTA. Bấm “Thêm storyboard” ở từng khung đẹp để lưu shot list.</p>
+</section></div>
+<video id="vid" playsinline loop muted crossorigin="anonymous" style="display:none"></video>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');
+let media=null,isVideo=false,img=new Image(),playing=false,raf=null,imgStart=0,shots=[];
+function val(id){return $(id).value.trim()}
+function wrap(text,x,y,maxW,lh){const words=text.split(/\s+/);let line='',yy=y;for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){ctx.fillText(line,x,yy);line=w;yy+=lh}else line=t}if(line)ctx.fillText(line,x,yy);return yy}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawSource(src,sw,sh){
+ const fit=val('fit'),zoom=+$('zoom').value/100,ox=+$('offX').value/100*720,oy=+$('offY').value/100*1280;
+ ctx.fillStyle='#111827';ctx.fillRect(0,0,720,1280);
+ if(!src){const g=ctx.createLinearGradient(0,0,720,1280);g.addColorStop(0,'#ec4899');g.addColorStop(1,'#f59e0b');ctx.fillStyle=g;ctx.fillRect(0,0,720,1280);
+  ctx.font='180px system-ui';ctx.textAlign='center';ctx.fillText('😶',360,620);ctx.font='bold 42px system-ui';ctx.fillStyle='#fff';ctx.fillText('CHIBI TỈNH BƠ',360,720);return}
+ const cover=Math.max(720/sw,1280/sh)*zoom,contain=Math.min(720/sw,1280/sh)*zoom;
+ if(fit==='blur'){ctx.save();ctx.filter='blur(35px) brightness(.65)';let bw=sw*cover,bh=sh*cover;ctx.drawImage(src,(720-bw)/2,(1280-bh)/2,bw,bh);ctx.restore();
+  let w=sw*contain,h=sh*contain;ctx.drawImage(src,(720-w)/2+ox,(1280-h)/2+oy,w,h);return}
+ const s=fit==='cover'?cover:contain,w=sw*s,h=sh*s;ctx.drawImage(src,(720-w)/2+ox,(1280-h)/2+oy,w,h);
+}
+function draw(){
+ const vid=$('vid');let src=null,sw=720,sh=1280;
+ if(isVideo&&vid.videoWidth){src=vid;sw=vid.videoWidth;sh=vid.videoHeight}
+ else if(media&&img.naturalWidth){src=img;sw=img.naturalWidth;sh=img.naturalHeight}
+ drawSource(src,sw,sh);
+ const theme=val('theme');ctx.textAlign='center';
+ // badge
+ ctx.fillStyle=theme;rr(36,36,300,64,32);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.fillText(val('badge'),186,80);
+ // hook
+ ctx.font='900 58px system-ui';ctx.lineWidth=10;ctx.strokeStyle='#000';ctx.fillStyle='#fff';
+ let y=190;const hook=val('hook');ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=12;
+ // stroke+fill wrapped manually via temp
+ const words=hook.split(/\s+/);let line='';const lines=[];for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width>620&&line){lines.push(line);line=w}else line=t}if(line)lines.push(line);
+ lines.slice(0,3).forEach(l=>{ctx.strokeText(l,360,y);ctx.fillText(l,360,y);y+=66});ctx.restore();
+ // bottom card
+ ctx.fillStyle='rgba(0,0,0,.72)';rr(36,980,648,264,28);ctx.fill();
+ ctx.fillStyle='#fff';ctx.font='bold 42px system-ui';wrap(val('name'),360,1045,600,48);
+ ctx.font='32px system-ui';ctx.fillStyle='#d1d5db';const old=val('oldPrice');ctx.fillText(old,360,1105);
+ if(old){const w=ctx.measureText(old).width;ctx.strokeStyle='#ef4444';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(360-w/2,1094);ctx.lineTo(360+w/2,1094);ctx.stroke()}
+ ctx.font='900 72px system-ui';ctx.fillStyle='#fde047';ctx.fillText(val('price'),360,1180);
+ ctx.fillStyle=theme;rr(126,1196,468,0,0);ctx.fill();
+ ctx.font='bold 34px system-ui';ctx.fillStyle='#fff';ctx.fillText(val('cta'),360,1228);
+}
+function loop(){draw();if(playing)raf=requestAnimationFrame(loop)}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',draw));
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;media=URL.createObjectURL(f);isVideo=f.type.startsWith('video');
+ if(isVideo){const v=$('vid');v.src=media;v.onloadedmetadata=()=>{$('end').value=Math.min(8,v.duration).toFixed(1);$('status').textContent='Video '+v.videoWidth+'×'+v.videoHeight+', '+v.duration.toFixed(1)+'s. Chỉnh cắt rồi xuất.';draw()}}
+ else{img.onload=()=>{$('status').textContent='Ảnh '+img.naturalWidth+'×'+img.naturalHeight+'. Xuất video '+val('imgDur')+'s.';draw()};img.src=media}};
+$('play').onclick=async()=>{const v=$('vid');playing=!playing;$('play').textContent=playing?'⏸ Dừng':'▶ Xem trước';
+ if(playing){if(isVideo){v.currentTime=+$('start').value;v.playbackRate=+$('speed').value;v.muted=false;await v.play().catch(()=>{v.muted=true;v.play()})}loop()}
+ else{if(isVideo)v.pause();cancelAnimationFrame(raf);draw()}};
+setInterval(()=>{if(playing&&isVideo&&$('vid').currentTime>=+$('end').value)$('vid').currentTime=+$('start').value},200);
+$('snap').onclick=()=>{draw();const url=cv.toDataURL('image/png');const t=isVideo?$('vid').currentTime.toFixed(1)+'s':'ảnh';
+ shots.push({t,name:val('name'),hook:val('hook'),price:val('price'),cta:val('cta')});
+ const d=document.createElement('div');d.className='shot';d.innerHTML='<img src="'+url+'"><b>Shot '+(shots.length)+' · '+t+'</b><br>'+val('hook')+'<br>'+val('price')+' · '+val('cta');
+ $('shots').appendChild(d)};
+$('scriptBtn').onclick=()=>{const s=+($('start').value),e=+($('end').value),d=Math.max(1,e-s);
+ const txt=['STORYBOARD VIDEO SẢN PHẨM 9:16','Sản phẩm: '+val('name'),'Giá: '+val('oldPrice')+' -> '+val('price'),'',
+ 'Shot 1 ('+s.toFixed(1)+'–'+(s+0.5).toFixed(1)+'s) HOOK: '+val('hook'),
+ 'Shot 2 ('+(s+0.5).toFixed(1)+'–'+(s+d*0.6).toFixed(1)+'s) DEMO: quay cận sản phẩm, tay cầm/xoay, chibi tỉnh bơ nhìn camera.',
+ 'Shot 3 ('+(s+d*0.6).toFixed(1)+'–'+(s+d*0.85).toFixed(1)+'s) GIÁ: hiện '+val('badge')+', gạch giá cũ, bật giá mới.',
+ 'Shot 4 ('+(s+d*0.85).toFixed(1)+'–'+e.toFixed(1)+'s) CTA: '+val('cta'),'',
+ 'Shot đã chụp: '+shots.map((x,i)=>(i+1)+'. '+x.t+' '+x.hook).join(' | ')].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='storyboard-video-san-pham.txt';a.click()};
+$('exportBtn').onclick=async()=>{
+ if(!window.MediaRecorder){alert('Trình duyệt chưa hỗ trợ MediaRecorder. Dùng Chrome/Edge nhé.');return}
+ const btn=$('exportBtn');btn.disabled=true;$('prog').hidden=false;
+ const stream=cv.captureStream(30);
+ // try keep original audio
+ try{if(isVideo&&$('vid').captureStream){$('vid').captureStream().getAudioTracks().forEach(t=>stream.addTrack(t))}}catch(e){}
+ const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+ const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6000000});const chunks=[];
+ rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ const done=new Promise(r=>rec.onstop=r);
+ const dur=isVideo?Math.max(0.5,(+$('end').value-+$('start').value)/+$('speed').value):+$('imgDur').value;
+ const v=$('vid');playing=true;loop();
+ if(isVideo){v.currentTime=+$('start').value;v.playbackRate=+$('speed').value;v.muted=false;await v.play().catch(()=>{})}
+ rec.start(250);const t0=performance.now();
+ const tick=setInterval(()=>{const p=Math.min(100,(performance.now()-t0)/(dur*1000)*100);$('prog').value=p;$('status').textContent='Đang xuất... '+Math.round(p)+'%'},200);
+ await new Promise(r=>setTimeout(r,dur*1000));clearInterval(tick);rec.stop();await done;
+ if(isVideo)v.pause();playing=false;cancelAnimationFrame(raf);
+ const blob=new Blob(chunks,{type:'video/webm'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download='video-san-pham-9x16.webm';a.click();
+ $('status').innerHTML='✅ Xuất xong '+(blob.size/1048576).toFixed(2)+' MB. File đã tải xuống.';
+ btn.disabled=false;$('prog').hidden=true;draw()};
+draw();
+</script></body></html>
