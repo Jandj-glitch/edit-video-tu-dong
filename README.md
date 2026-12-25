@@ -30,4 +30,4 @@ Mã nguồn nguyên bản tự viết (HTML/CSS/JavaScript thuần, Canvas API, 
 - Remotion (giấy phép riêng, không phải open-source) — chỉ tham khảo ý tưởng video-as-template
 
 Thuộc bộ **Chibi Shop Studio** của Chibi Tỉnh Bơ: https://jandj-glitch.github.io/chibi-shop-studio/
-Cần video sản phẩm làm sẵn? Trial 5 USD — youtube.com/@chibitinhbo
+Cần video sản phẩm làm sẵn? Trial video dài hơn 8 giây chỉ 4 USD — youtube.com/@chibitinhbo
